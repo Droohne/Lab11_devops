@@ -11,7 +11,7 @@ metadata:
   namespace: devops-psu
   labels:
     app: devops-psu
-    release-date: initial
+    release-date: r1796931138
 spec:
   replicas: 1
   selector:
@@ -22,7 +22,7 @@ spec:
       labels:
         app: devops-psu
         svc: frontend
-        release-date: initial
+        release-date: r1796931138
     spec:
       containers:
         - name: devops-psu-server
