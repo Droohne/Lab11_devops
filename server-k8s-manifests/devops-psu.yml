@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: devops-psu-server
-          image: droohne/devops-psu:RELEASE_VERSION
+          image: droohne/devops-psu:1.0.3@sha256:64c9b88ca17afdf0f09a8951c704d276d45d584d016f4f2c94eb6a6bc458a80b
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
