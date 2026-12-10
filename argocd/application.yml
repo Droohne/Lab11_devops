@@ -8,7 +8,7 @@ spec:
 
   source:
     repoURL: https://github.com/Droohne/Lab11_devops.git
-    targetRevision: release
+    targetRevision: ">=1.0.0"
     path: server-k8s-manifests
 
   destination:
