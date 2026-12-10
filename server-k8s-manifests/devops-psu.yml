@@ -11,7 +11,6 @@ metadata:
   namespace: devops-psu
   labels:
     app: devops-psu
-    release-date: initial
 spec:
   replicas: 1
   selector:
@@ -22,12 +21,11 @@ spec:
       labels:
         app: devops-psu
         svc: frontend
-        release-date: initial
     spec:
       containers:
         - name: devops-psu-server
-          image: droohne/devops-psu:latest
-          imagePullPolicy: Always
+          image: droohne/devops-psu:RELEASE_VERSION
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
 

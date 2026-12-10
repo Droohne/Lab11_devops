@@ -1,4 +1,4 @@
-name: Publish Docker image
+name: Publish Release
 
 on:
   push:
@@ -7,41 +7,75 @@ on:
 permissions:
   contents: write
 
+env:
+  VERSION: "1.0.${{ github.run_number }}"
+
 jobs:
-  push_to_registry:
-    name: Push Docker image to Docker Hub
+  release:
     runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check existing tag
+        id: tag
+        run: |
+          if git show-ref --verify --quiet "refs/tags/v${VERSION}"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Log in to Docker Hub
+        if: steps.tag.outputs.exists == 'false'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_TOKEN }}
 
-      - name: Build and push Docker image
+      - name: Build and publish Docker image
+        if: steps.tag.outputs.exists == 'false'
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: ./server
           file: ./server/dockerfile
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/devops-psu:latest
+          tags: ${{ secrets.DOCKER_USERNAME }}/devops-psu:${{ env.VERSION }}
 
-  touch-k8s-manifest:
-    needs: [push_to_registry]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Insert release date
+      - name: Create versioned Kubernetes manifest and Git tag
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          RELEASE_DATE="r$(date +%s)"
-          sed -i -E "s/^([[:space:]]*release-date:).*/\1 ${RELEASE_DATE}/" ./server-k8s-manifests/devops-psu.yml
+          test -n "$IMAGE_DIGEST"
 
-      - name: Commit manifest
-        run: |
+          git switch --detach
+
+          sed -i "s|:RELEASE_VERSION|:${VERSION}@${IMAGE_DIGEST}|" \
+            server-k8s-manifests/devops-psu.yml
+
           git config user.name "Release Runner"
           git config user.email "runner@users.noreply.github.com"
-          git commit -am "Release"
-          git push --force origin HEAD:release
+
+          git add server-k8s-manifests/devops-psu.yml
+          git commit -m "Release v${VERSION}"
+
+          git tag -a "v${VERSION}" -m "Release v${VERSION}"
+          git push origin "refs/tags/v${VERSION}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "Release already exists"
+          else
+            gh release create "v${VERSION}" \
+              --verify-tag \
+              --title "v${VERSION}" \
+              --generate-notes
+          fi
